@@ -12,13 +12,14 @@
             background-color: #f1f5f9;
         }
         
+        /* 미래 날짜 클릭 시 흔들림 효과 */
         @keyframes shake {
             0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-5px); }
-            50% { transform: translateX(5px); }
-            75% { transform: translateX(-5px); }
+            25% { transform: translateX(-4px); }
+            50% { transform: translateX(4px); }
+            75% { transform: translateX(-4px); }
         }
-        .shake-animation {
+        .shake {
             animation: shake 0.3s ease-in-out;
         }
 
@@ -43,7 +44,6 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
-        /* 즐겨찾기 애니메이션 */
         .heart-pop {
             animation: heartPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
@@ -68,7 +68,6 @@
         <!-- 헤더 -->
         <div class="p-8 pb-2">
             <div class="flex justify-between items-start mb-1">
-                <!-- 타이틀 폰트 크기 조정: text-2xl -> text-xl -->
                 <h1 class="text-xl font-black tracking-tight text-slate-900">오늘의 상식 캘린더</h1>
                 <button id="openDictionary" class="p-3 bg-slate-50 rounded-2xl hover:bg-slate-100 transition relative group">
                     <span class="text-lg">📖</span>
@@ -138,9 +137,7 @@
                 <button id="closeDictionary" class="text-slate-400 font-bold hover:text-slate-900">✕</button>
             </div>
             
-            <div id="dictionaryList" class="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-4">
-                <!-- 즐겨찾기 목록 렌더링 -->
-            </div>
+            <div id="dictionaryList" class="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-4"></div>
             
             <div id="emptyDictionary" class="flex-1 flex flex-col items-center justify-center text-slate-300 hidden">
                 <span class="text-5xl mb-4">🙊</span>
@@ -155,82 +152,48 @@
     </div>
 
     <script>
-        const TODAY = new Date(2026, 3, 18); 
+        const TODAY = new Date(2026, 3, 18); // 기준 날짜: 2026년 4월 18일
         let displayYear = TODAY.getFullYear();
         let displayMonth = TODAY.getMonth();
         
-        // 즐겨찾기 데이터 (localStorage 대신 메모리 유지, 추후 확장 가능)
         let favorites = []; 
         let currentModalDate = null;
 
-        // 상식 카테고리 정의 (추천 엔진용)
-        const categories = {
-            HISTORY: ['에펠탑', '지구의 나이', '남극', '블랙데이', '어린이날'],
-            SCIENCE: ['금성', '상어', '식목일', '벌새', '하마', '북극곰', '번개', '종이 접기', '구름', '지구의 산소', '코끼리', '해바라기', '낙타', '기린', '달팽이'],
-            LIFE: ['커피', '토마토', '꿀', '딸기', '지문', '스마트폰', '쌍둥이'],
-            SPACE: ['우주', '달']
-        };
-
         const dailyFacts = {
-            1: { category: 'HISTORY', title: "에펠탑의 높이는 여름에 커진다?", content: "에펠탑은 거대한 철제 구조물입니다. 모든 금속은 열을 받으면 팽창하는 성질이 있는데, 이를 '열팽창'이라고 합니다. 여름철 뜨거운 햇볕 아래서 에펠탑의 철근이 팽창하면 높이가 최대 약 15cm까지 늘어날 수 있으며, 해가 지고 온도가 내려가면 다시 원래대로 수축합니다." },
-            2: { category: 'SCIENCE', title: "지구의 진짜 나이는 몇 살?", content: "과학자들은 지구의 나이를 약 45억 4천만 년으로 계산하고 있습니다. 이는 지구에서 가장 오래된 암석뿐만 아니라, 태양계 형성 시기가 비슷한 운석들을 수집하여 '방사성 동위원소 연대 측정법'을 통해 정밀하게 분석한 결과입니다. 오차 범위는 겨우 1% 내외라고 하네요." },
-            3: { category: 'SPACE', title: "반대로 도는 행성, 금성", content: "태양계의 8개 행성 중 수성, 지구, 화성 등 대부분은 반시계 방향으로 자전하지만 금성은 독특하게 시계 방향으로 회전합니다. 이를 '역행 자전'이라고 합니다. 과거에 거대한 천체와 충돌하여 자전축이 완전히 뒤집혔거나 회전 방향이 바뀌었을 것이라는 가설이 가장 유력합니다." },
-            4: { category: 'SCIENCE', title: "상어는 뼈가 없는 물고기?", content: "상어는 '연골어류'에 속합니다. 우리가 흔히 아는 딱딱한 뼈 대신, 사람의 코끝이나 귀처럼 유연하고 가벼운 연골로 골격이 이루어져 있습니다. 덕분에 상어는 몸집이 커도 매우 유연하게 움직일 수 있으며, 부력을 조절하기에도 훨씬 유리한 신체 조건을 가집니다." },
-            5: { category: 'SCIENCE', title: "식목일: 나무들의 비밀 대화", content: "나무들은 가만히 서 있는 것처럼 보이지만 땅속 뿌리에 연결된 미세한 곰팡이 균사체 네트워크를 통해 끊임없이 소통합니다. 영양분이 부족한 어린 나무에게 당분을 보내주거나, 해충이 나타나면 화학 물질로 주변 나무들에게 경고를 보내 미리 방어 체계를 갖추게 하기도 합니다." },
-            6: { category: 'HISTORY', title: "세계에서 가장 큰 사막은 남극이다", content: "사막의 정의는 '모래가 많은 곳'이 아니라 '연간 강수량이 매우 적은 지역'입니다. 남극 대륙은 연평균 강수량이 200mm 미만으로 매우 건조하기 때문에 지리학적으로 세계에서 가장 큰 사막으로 분류됩니다. 사하라 사막은 남극 사막 다음으로 큰 사막입니다." },
-            7: { category: 'SCIENCE', title: "벌새의 경이로운 비행 능력", content: "벌새는 세상에서 가장 작은 새 중 하나이지만 비행 능력은 최고입니다. 1초에 약 50~80번, 짝짓기 철에는 200번까지 날갯짓을 합니다. 이 엄청난 속도 덕분에 새 중에서 유일하게 제자리 비행(호버링)이 가능하고, 심지어 뒤로도 날 수 있는 특별한 능력을 가졌습니다." },
-            8: { category: 'SCIENCE', title: "하마의 천연 자외선 차단제", content: "하마는 땀샘이 없지만 피부에서 붉은색 액체를 분비합니다. 처음에는 피라고 오해받기도 했지만, 사실 이는 '히포수도릭 산'이라는 성분입니다. 이 액체는 강력한 자외선 차단제 역할을 할 뿐만 아니라 박테리아 성장을 억제하는 살균 작용까지 하여 하마의 예민한 피부를 보호해 줍니다." },
-            9: { category: 'SCIENCE', title: "북극곰은 하얀색이 아니다?", content: "북극곰의 털은 사실 흰색이 아니라 속이 빈 투명한 대롱 형태입니다. 이 투명한 털이 빛을 반사하고 산란시켜 우리 눈에 하얗게 보이는 것이죠. 더 놀라운 점은 털 아래 피부색은 완전한 검은색이라는 것입니다. 태양열을 최대한 많이 흡수하여 체온을 유지하기 위한 진화의 결과입니다." },
-            10: { category: 'LIFE', title: "커피 카페인의 반전 진실", content: "진하고 쓴 에스프레소가 카페인이 가장 많을 것 같지만, 사실은 추출 시간에 비밀이 있습니다. 카페인은 물과 닿는 시간이 길수록 더 많이 추출됩니다. 따라서 고압으로 짧게 뽑아내는 에스프레소 한 잔보다, 뜨거운 물에 오랫동안 우려내는 드립 커피 한 잔에 포함된 전체 카페인 양이 더 많은 경우가 일반적입니다." },
-            11: { category: 'LIFE', title: "토마토, 과일일까 채소일까?", content: "1893년 미국 대법원까지 갔던 논쟁입니다. 식물학적으로는 꽃에서 발달하고 씨앗을 포함하고 있어 과일이 맞습니다. 하지만 요리나 유통 과정에서는 단맛이 적고 식재료로 쓰여 채소로 취급됩니다. 현재는 과일의 특성과 채소의 특성을 모두 가진 '채소성 과일'이라는 용어를 사용합니다." },
-            12: { category: 'SCIENCE', title: "잠을 자면 죽는 상어가 있다?", content: "백상아리와 같은 일부 상어 종은 헤엄을 멈추면 아가미를 통과하는 물의 흐름이 끊겨 질식하게 됩니다. 그래서 이들은 잠잘 때도 뇌의 절반은 깨어 있는 상태로 계속 움직입니다. 하지만 모든 상어가 그런 것은 아니며, 바닥에 가만히 누워 아가미 근육으로 물을 펌프질하며 편하게 잠드는 종도 많습니다." },
-            13: { category: 'SPACE', title: "달에서 소리가 들리지 않는 이유", content: "소리는 공기나 물 같은 '매질'의 진동을 통해 전달됩니다. 하지만 달은 중력이 약해 대기(공기)가 거의 없는 진공 상태에 가깝습니다. 따라서 달 표면에서는 아무리 큰 폭발이 일어나도 진동을 전달할 매질이 없어 아무런 소리도 들을 수 없습니다." },
-            14: { category: 'HISTORY', title: "블랙데이: 한국형 자장면의 탄생", content: "자장면은 1883년 인천항 개항 후 중국 산둥 지방 노동자들이 먹던 '작장면'에서 유래했습니다. 초기에는 중국식 춘장을 썼지만, 1950년대 한국에서 캐러멜을 첨가해 달콤하고 까만 '한국식 춘장'을 개발하면서 지금의 국민 음식 자장면이 탄생하게 되었습니다." },
-            15: { category: 'SCIENCE', title: "번개는 아래에서 위로도 친다", content: "번개는 구름에서 지면으로 내려오는 것처럼 보이지만, 사실은 매우 복잡한 상호작용입니다. 구름에서 지면으로 내려오는 전하가 지면에 가까워지면, 지면의 빌딩이나 나무 끝에서 구름 쪽으로 전하가 솟구쳐 올라가는데 이를 '귀환 낙뢰'라고 합니다." },
-            16: { category: 'SCIENCE', title: "종이 접기로 달까지 갈 수 있다?", content: "종이를 단 42번만 완벽하게 접을 수 있다면 그 두께는 약 439,804km가 됩니다. 지구에서 달까지의 거리(약 38만km)를 훌쩍 넘어서는 수치죠. 물론 실제로는 종이의 저항 때문에 12번 이상 접는 것조차 불가능합니다." },
-            17: { category: 'LIFE', title: "수천 년이 지나도 먹을 수 있는 꿀", content: "꿀은 유통기한이 없는 거의 유일한 천연 식품입니다. 고농도의 당분 덕분에 삼투압 현상이 일어나 박테리아의 수분을 빼앗아 죽이고, 산성도가 높으며, 벌들이 꿀을 만드는 과정에서 생성되는 효소가 미생물의 증식을 억제합니다. 실제로 3,000년 전 꿀이 발견된 사례도 있죠." },
-            18: { category: 'LIFE', title: "딸기는 베리가 아니고, 바나나는 베리다?", content: "식물학에서 '베리'의 정의는 씨앗이 과육 속에 들어있는 열매입니다. 바나나, 포도, 수박은 베리에 속합니다. 반면 딸기는 씨앗이 겉면에 붙어있고 꽃받침 부분이 발달한 것이라 베리가 아닌 '위과'로 분류됩니다." },
-            19: { category: 'LIFE', title: "쌍둥이도 지문은 다르다", content: "일란성 쌍둥이는 DNA가 99.9% 일치하지만 지문은 서로 다릅니다. 지문은 유전 정보뿐만 아니라 엄마 배 속에서 태아가 자랄 때 양수의 흐름, 자궁벽에 닿는 압력, 움직임 등 미세한 환경적 요인에 의해 결정되기 때문입니다." },
-            20: { category: 'SCIENCE', title: "구름 한 점의 무게는 얼마일까?", content: "보통 크기의 뭉게구름 하나에 들어있는 물방울의 전체 무게는 평균적으로 약 500톤에 달합니다. 이는 아프리카 코끼리 100마리를 합친 무게와 비슷하죠. 미세하게 분산되어 있고 상승 기류가 받쳐주기 때문에 떠 있을 수 있습니다." },
-            21: { category: 'LIFE', title: "스마트폰 액정의 세균 수", content: "우리가 매일 만지는 스마트폰 액정에는 평방인치당 약 25,000마리의 세균이 살고 있다는 연구 결과가 있습니다. 이는 화장실 변기 시트보다 약 10배나 더 많은 수치입니다. 자주 소독해주는 것이 건강에 좋습니다." },
-            22: { category: 'SCIENCE', title: "지구의 산소는 어디서 올까?", content: "지구 산소의 50~80%는 바다에서 만들어집니다. 바다 표면에 사는 미세한 식물성 플랑크톤과 해조류들이 광합성을 통해 엄청난 양의 산소를 배출하기 때문입니다. 아마존보다 바다가 더 큰 산소 공장인 셈입니다." },
-            23: { category: 'SCIENCE', title: "코끼리는 왜 점프를 못 할까?", content: "코끼리는 체중이 수 톤에 달하는 거구입니다. 신체 구조상 발목 관절이 매우 약하고 유연하지 못해 점프할 때 발생하는 엄청난 충격을 견딜 수 없습니다. 평생 네 발 중 한 발 이상은 반드시 땅에 붙이고 살아야 하는 동물입니다." },
-            24: { category: 'SCIENCE', title: "해바라기는 태양만 바라볼까?", content: "어린 해바라기는 태양의 위치를 따라 고개를 돌리지만, 꽃이 활짝 피고 나면 줄기가 단단해지면서 고개가 동쪽으로 고정됩니다. 이는 아침 햇살을 받아 꽃의 온도를 높여 수분 매개 곤충들을 더 많이 불러모으기 위한 전략입니다." },
-            25: { category: 'SCIENCE', title: "낙타의 혹 안에는 무엇이 있을까?", content: "낙타의 혹이 물탱크라고 생각하는 경우가 많지만, 사실 혹은 '지방 덩어리'입니다. 사막에서 먹이를 구하지 못할 때 이 지방을 분해해 에너지로 사용하며, 이 과정에서 부산물로 약간의 수분도 얻습니다." },
-            26: { category: 'SCIENCE', title: "기린의 혀가 보라색인 이유", content: "기린은 하루 종일 50cm에 달하는 긴 혀를 밖으로 내밀어 잎을 따먹습니다. 뜨거운 햇볕에 혀가 화상을 입는 것을 방지하기 위해 멜라닌 색소가 많이 함유되어 짙은 파란색이나 보라색을 띠게 된 것입니다." },
-            27: { category: 'SCIENCE', title: "달팽이의 엄청난 이빨 개수", content: "작은 달팽이는 입안에 '설설'이라는 줄 모양의 기관이 있는데, 여기에 수천 개에서 많게는 2만 5천 개의 미세한 이빨이 박혀 있습니다. 이 날카로운 돌기들로 잎사귀를 아주 미세하게 갉아 먹습니다." },
-            28: { category: 'SPACE', title: "우주 공간에서도 냄새가 날까?", content: "우주 유영을 마친 우주비행사들의 우주복에는 독특한 향기가 배어있다고 합니다. 비행사들은 이를 '달궈진 금속 냄새', '구운 스테이크 향'이라고 묘사합니다. 우주에 떠다니는 탄화수소 입자들 때문으로 추측됩니다." },
-            29: { category: 'SCIENCE', title: "뒤로 걷지 못하는 동물, 캥거루", content: "캥거루는 강력한 뒷다리와 크고 두꺼운 꼬리를 가졌습니다. 이 신체 구조는 앞으로 높고 멀리 뛰는 데는 최적화되어 있지만, 다리의 가동 범위 때문에 뒤로 발을 내딛는 것은 신체적으로 불가능합니다." },
-            30: { category: 'LIFE', title: "딸기 씨는 사실 씨가 아니다?", content: "딸기 표면에 박힌 작은 알갱이들 하나하나가 각각의 '열매(수과)'입니다. 우리가 먹는 빨간 부분은 꽃받침이 발달한 '헛열매'이고, 겉면의 작은 알갱이가 진짜 열매이며 그 속에 아주 작은 씨앗이 들어있는 구조입니다." }
+            1: { category: 'HISTORY', title: "에펠탑의 높이는 여름에 커진다?", content: "에펠탑은 거대한 철제 구조물입니다. 모든 금속은 열을 받으면 팽창하는 성질이 있는데, 여름철 뜨거운 햇볕 아래서 에펠탑의 철근이 팽창하면 높이가 최대 약 15cm까지 늘어날 수 있습니다." },
+            2: { category: 'SCIENCE', title: "지구의 진짜 나이는 몇 살?", content: "과학자들은 지구의 나이를 약 45억 4천만 년으로 계산하고 있습니다. 방사성 동위원소 연대 측정법을 통해 정밀하게 분석한 결과입니다." },
+            3: { category: 'SPACE', title: "반대로 도는 행성, 금성", content: "태양계의 8개 행성 중 금성은 독특하게 시계 방향으로 회전합니다. 이를 '역행 자전'이라고 하며 천체 충돌이 원인으로 추측됩니다." },
+            4: { category: 'SCIENCE', title: "상어는 뼈가 없는 물고기?", content: "상어는 연골어류입니다. 딱딱한 뼈 대신 유연하고 가벼운 연골로 골격이 이루어져 있어 매우 민첩하게 움직일 수 있습니다." },
+            5: { category: 'SCIENCE', title: "식목일: 나무들의 비밀 대화", content: "나무들은 땅속 뿌리에 연결된 곰팡이 균사체 네트워크를 통해 서로 영양분을 나누거나 위험을 경고하며 소통합니다." },
+            6: { category: 'HISTORY', title: "세계에서 가장 큰 사막은 남극이다", content: "사막의 정의는 강수량이 적은 지역입니다. 남극 대륙은 연평균 강수량이 매우 적어 지리학적으로 세계 최대의 사막입니다." },
+            7: { category: 'SCIENCE', title: "벌새의 경이로운 비행 능력", content: "벌새는 1초에 약 50~80번 날갯짓을 합니다. 이 덕분에 제자리 비행과 뒤로 날기가 가능한 유일한 새입니다." },
+            8: { category: 'SCIENCE', title: "하마의 천연 자외선 차단제", content: "하마는 피부에서 붉은색 액체를 분비합니다. 이는 자외선 차단 및 살균 작용을 하여 예민한 피부를 보호해 줍니다." },
+            9: { category: 'SCIENCE', title: "북극곰은 하얀색이 아니다?", content: "북극곰의 털은 투명한 대롱 형태이며 빛을 반사해 하얗게 보일 뿐입니다. 실제 피부색은 열 흡수를 위해 검은색입니다." },
+            10: { category: 'LIFE', title: "커피 카페인의 반전 진실", content: "카페인은 물과 닿는 시간이 길수록 많이 나옵니다. 에스프레소보다 오랫동안 우려내는 드립 커피에 카페인이 더 많을 수 있습니다." },
+            11: { category: 'LIFE', title: "토마토, 과일일까 채소일까?", content: "식물학적으로는 과일이 맞지만, 요리나 유통 과정에서는 단맛이 적고 식재료로 쓰여 채소로 취급되는 채소성 과일입니다." },
+            12: { category: 'SCIENCE', title: "잠을 자면 죽는 상어가 있다?", content: "백상아리 같은 일부 상어는 헤엄을 멈추면 아가미에 물이 공급되지 않아 질식합니다. 이들은 평생 뇌의 절반만 자며 움직입니다." },
+            13: { category: 'SPACE', title: "달에서 소리가 들리지 않는 이유", content: "소리는 매질인 공기가 있어야 전달됩니다. 달은 진공 상태에 가깝기 때문에 아무런 소리도 전달되지 않습니다." },
+            14: { category: 'HISTORY', title: "자장면의 탄생", content: "자장면은 1883년 인천항 개항 후 중국 산둥 지방 노동자들의 '작장면'에서 유래해 한국식 춘장으로 변형된 음식입니다." },
+            15: { category: 'SCIENCE', title: "번개는 아래에서 위로도 친다", content: "구름에서 내려오는 전하가 지면에 가까워지면, 빌딩 끝에서 구름 쪽으로 전하가 솟구쳐 올라가는 '귀환 낙뢰'가 발생합니다." },
+            16: { category: 'SCIENCE', title: "종이 접기의 한계", content: "종이를 단 42번만 완벽하게 접을 수 있다면 그 두께는 지구에서 달까지의 거리를 넘어서게 됩니다." },
+            17: { category: 'LIFE', title: "상하지 않는 꿀", content: "꿀은 유통기한이 없는 식품입니다. 높은 당도와 산성도 덕분에 미생물이 증식할 수 없어 수천 년 된 꿀도 먹을 수 있습니다." },
+            18: { category: 'LIFE', title: "딸기는 베리가 아니다?", content: "식물학적으로 바나나는 베리이지만, 딸기는 씨앗이 겉면에 붙어있어 '위과'로 분류됩니다." },
+            19: { category: 'LIFE', title: "쌍둥이의 지문", content: "일란성 쌍둥이는 DNA가 일치하지만 자궁 내 환경적 요인 때문에 지문은 서로 다르게 형성됩니다." },
+            20: { category: 'SCIENCE', title: "구름의 무게", content: "보통 크기의 뭉게구름 하나에 들어있는 물의 무게는 약 500톤에 달합니다. 상승 기류 덕분에 공중에 떠 있을 수 있습니다." },
+            21: { category: 'LIFE', title: "액정 세균", content: "스마트폰 액정에는 화장실 변기 시트보다 약 10배나 더 많은 세균이 살고 있습니다. 정기적인 소독이 필요합니다." },
+            22: { category: 'SCIENCE', title: "지구의 산소 공급원", content: "지구 산소의 50~80%는 바다의 플랑크톤과 해조류가 광합성을 통해 만들어냅니다. 아마존보다 바다가 더 큰 공장입니다." },
+            23: { category: 'SCIENCE', title: "코끼리와 점프", content: "코끼리는 신체 구조상 발목 관절이 유연하지 못해 점프를 할 수 없는 유일한 포유류입니다." },
+            24: { category: 'SCIENCE', title: "해바라기의 고정", content: "다 자란 해바라기는 아침 햇살을 더 잘 받기 위해 꽃의 방향을 동쪽으로 고정합니다." },
+            25: { category: 'SCIENCE', title: "낙타의 혹", content: "낙타의 혹은 물이 아니라 지방 덩어리입니다. 먹이가 없을 때 이 지방을 에너지로 분해하여 사용합니다." },
+            26: { category: 'SCIENCE', title: "기린의 보라색 혀", content: "기린은 혀가 화상을 입는 것을 방지하기 위해 멜라닌 색소가 많은 보라색을 띱니다." },
+            27: { category: 'SCIENCE', title: "달팽이의 이빨", content: "달팽이는 '설설'이라는 기관에 수만 개의 미세한 이빨을 가지고 있어 잎을 아주 정교하게 갉아 먹습니다." },
+            28: { category: 'SPACE', title: "우주의 냄새", content: "우주비행사들은 우주의 냄새를 '달궈진 금속'이나 '구운 스테이크' 향으로 묘사하곤 합니다." },
+            29: { category: 'SCIENCE', title: "전진만 하는 캥거루", content: "캥거루는 뒷다리와 꼬리 구조 때문에 신체적으로 뒤로 걷는 것이 불가능합니다." },
+            30: { category: 'LIFE', title: "딸기의 열매", content: "딸기 표면의 작은 알갱이 하나하나가 각각의 진짜 열매이며, 우리가 먹는 빨간 부분은 꽃받침입니다." }
         };
 
         function formatDateString(year, month, day) {
             return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        }
-
-        // 맞춤형 추천 알고리즘: 즐겨찾기 기반으로 미래 날짜의 상식 결정
-        function getPersonalizedTrivia(dateString, dateObj) {
-            const todayTime = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate()).getTime();
-            const dateTime = dateObj.getTime();
-            const dayNum = dateObj.getDate();
-
-            // 과거/현재면 원래 데이터 반환
-            if (dateTime <= todayTime) {
-                return dailyFacts[dayNum] || dailyFacts[1];
-            }
-
-            // 미래 날짜: 사용자의 즐겨찾기 카테고리 분석
-            if (favorites.length === 0) return dailyFacts[dayNum] || dailyFacts[1];
-
-            const counts = { HISTORY: 0, SCIENCE: 0, LIFE: 0, SPACE: 0 };
-            favorites.forEach(f => { if (f.category) counts[f.category]++; });
-            
-            // 가장 많이 선택한 카테고리 찾기
-            let topCategory = Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
-            
-            // 해당 카테고리의 상식 중 현재 날짜 번호와 가까운 것을 매칭 (간단한 추천 로직)
-            const matchedFacts = Object.values(dailyFacts).filter(f => f.category === topCategory);
-            return matchedFacts[dayNum % matchedFacts.length];
         }
 
         function renderCalendar() {
@@ -278,11 +241,18 @@
                         dayBtn.appendChild(heart);
                     }
                 } else {
-                    dayBtn.classList.add('text-slate-200', 'hover:text-slate-400'); // 미래 날짜도 클릭은 가능하게 (추천 보기용)
+                    dayBtn.classList.add('text-slate-200', 'cursor-not-allowed'); 
                 }
 
                 dayBtn.addEventListener('click', () => {
-                    openTriviaModal(dateString, dateObj);
+                    if (dateTime > todayTime) {
+                        // 미래 날짜 클릭 시 처리
+                        dayBtn.classList.add('shake');
+                        setTimeout(() => dayBtn.classList.remove('shake'), 300);
+                        showToast("아직 상식이 도착하지 않았습니다 🔒");
+                    } else {
+                        openTriviaModal(dateString, dateObj);
+                    }
                 });
                 
                 grid.appendChild(dayBtn);
@@ -309,22 +279,11 @@
 
         function openTriviaModal(dateString, dateObj) {
             currentModalDate = { dateString, dateObj };
-            const todayTime = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate()).getTime();
-            const dateTime = dateObj.getTime();
-            
-            const trivia = getPersonalizedTrivia(dateString, dateObj);
-            const isFuture = dateTime > todayTime;
+            const trivia = dailyFacts[dateObj.getDate()] || dailyFacts[1];
 
-            modalDate.innerText = `${dateObj.getFullYear()}년 ${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일` + (isFuture ? " (미래 추천 상식 🔮)" : "");
+            modalDate.innerText = `${dateObj.getFullYear()}년 ${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일`;
             modalTitle.innerText = trivia.title;
             modalContent.innerText = trivia.content;
-
-            // 미래 상식은 즐겨찾기 불가
-            if (isFuture) {
-                favBtn.classList.add('opacity-50', 'pointer-events-none');
-            } else {
-                favBtn.classList.remove('opacity-50', 'pointer-events-none');
-            }
 
             updateModalFavUI(dateString);
             modal.classList.replace('hidden', 'flex');
@@ -363,7 +322,6 @@
             renderCalendar();
         };
 
-        // 사전 기능
         const dictModal = document.getElementById('dictionaryModal');
         const dictList = document.getElementById('dictionaryList');
         const emptyDict = document.getElementById('emptyDictionary');
@@ -380,7 +338,6 @@
                     item.innerHTML = `
                         <div class="flex justify-between items-start mb-2">
                             <span class="text-[10px] font-black text-slate-300 uppercase">${f.dateLabel}</span>
-                            <span class="text-[10px] px-2 py-0.5 bg-white rounded-full text-slate-400 border border-slate-100">${f.category || '기타'}</span>
                         </div>
                         <h4 class="font-bold text-slate-900 mb-2">${f.title}</h4>
                         <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">${f.content}</p>
